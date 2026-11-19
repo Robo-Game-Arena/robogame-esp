@@ -6,7 +6,7 @@
 [![Bluetooth](https://img.shields.io/badge/bluetooth-BLE%20%2B%20Bluepad32-0082FC)](https://bluepad32.readthedocs.io/)
 
 Firmware for the Robogame arena robots. Each board drives two or four
-motors at proportional speeds and a three servo arm, and accepts commands
+motors at proportional speeds and a two servo arm, and accepts commands
 over BLE.
 
 Commands normally arrive from the ROS2 bridge. A PS4 controller can also
@@ -48,7 +48,7 @@ not checked in. That tool comes from BTstack and needs either OpenSSL or the
 | --- | --- |
 | `src/config.h` | Pins, BLE identifiers, limits and timeouts |
 | `src/motors.cpp` | Motor driver outputs |
-| `src/arm.cpp` | PCA9685 shoulder, elbow and gripper servos |
+| `src/arm.cpp` | The two arm servos on GPIO 21 and 22 |
 | `src/command_handler.cpp` | Command dispatch and control arbitration |
 | `src/ble_service.cpp` | BTstack ATT server used by the ROS2 bridge |
 | `src/gamepad_control.cpp` | Bluepad32 PS4 controller fallback |
@@ -95,16 +95,15 @@ Swap its two pins in `src/config.h`, or swap the motor's two wires.
 | Rear right motor forward (C1) | J3 | 16 |
 | Rear right motor backward (C2) | J3 | 17 |
 | Motor driver sleep | | 4 |
-| Servo driver SDA | J4 | 21 |
-| Servo driver SCL | J4 | 22 |
+| Arm servo moved by `+` and `-` | J4 | 21 |
+| Arm servo moved by `X` and `H` | J4 | 22 |
 
-The motor driver only runs while the sleep pin is high. The firmware holds it
-low until the direction pins are set, then raises it at the end of
-`setupMotors()`.
+The motor driver only runs while the sleep pin is high. The firmware keeps it
+low while the robot is stopped and raises it whenever a motor runs.
 
 Every motor pin is driven with PWM at 20 kHz, so speeds are proportional.
-`MOTOR_MIN_DUTY_PERCENT` (35) is the slowest power the motors get, because
-below it they stall rather than turn.
+`MOTOR_MIN_DUTY_PERCENT` is 0, so power follows the stick. Raise it (the
+original firmware used 35) if the motors hum without turning at low speeds.
 
 The J3 connector always follows J2, so a robot with a second pair of wheels
 drives all four, and a robot without one is unaffected. The J5 attachment

@@ -42,27 +42,39 @@
 #define MOTOR_PWM_FREQUENCY  20000
 #define MOTOR_PWM_RESOLUTION 8
 
-// Slowest speed as a percentage of full power. Below this the motors stall,
-// so small stick movements are raised to it.
-#define MOTOR_MIN_DUTY_PERCENT 35
+// Slowest speed as a percentage of full power. 0 gives power in proportion
+// to the stick, as in the arm test sketch. If the motors hum without turning
+// at low speeds, raise it (the original firmware used 35).
+#define MOTOR_MIN_DUTY_PERCENT 0
 
-#define I2C_SDA_PIN 21
-#define I2C_SCL_PIN 22
+// The arm: two servos wired straight to ESP32 pins, as in the arm test
+// sketch. + and - (Triangle and Cross) move the pin 21 servo, X and H
+// (Circle and Square) the pin 22 servo. Each servo has its own PWM channel,
+// because channels 0 to 7 drive the motors.
+#define SHOULDER_SERVO_PIN     21
+#define SHOULDER_SERVO_CHANNEL 8
+#define ELBOW_SERVO_PIN        22
+#define ELBOW_SERVO_CHANNEL    9
 
-#define SERVO_SHOULDER_CHANNEL 1
-#define SERVO_ELBOW_CHANNEL    2
-#define SERVO_GRIPPER_CHANNEL  3
+// Servo pulse lengths for 0 and 180 degrees
+#define SERVO_PULSE_MIN_US 500
+#define SERVO_PULSE_MAX_US 2400
 
-#define SERVO_PULSE_MIN 120
-#define SERVO_PULSE_MAX 520
+// Start angle and travel limits of each servo, in degrees
+#define SHOULDER_START_ANGLE 100
+#define SHOULDER_MIN_ANGLE   120
+#define SHOULDER_MAX_ANGLE   180
+#define ELBOW_START_ANGLE    0
+#define ELBOW_MIN_ANGLE      10
+#define ELBOW_MAX_ANGLE      110
 
-#define SHOULDER_START_ANGLE 90
-#define ELBOW_START_ANGLE    90
-#define ARM_ANGLE_STEP       5
-
-#define GRIPPER_OPEN_ANGLE   105
-#define GRIPPER_CLOSED_ANGLE 40
-#define GRIPPER_TRAVEL_MS    400
+// As in the arm test sketch, a servo moves one degree every SERVO_STEP_MS
+// while its button is held. The NUC repeats a held button's command every
+// 0.15 s, and each command lets the servo run up to ARM_ANGLE_STEP degrees,
+// so 8 keeps it moving between commands and stops it within 8 degrees of the
+// button being let go.
+#define SERVO_STEP_MS  20
+#define ARM_ANGLE_STEP 8
 
 #define DRIVE_COMMAND_TIMEOUT_MS 750
 

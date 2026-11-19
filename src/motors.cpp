@@ -44,16 +44,32 @@ static int dutyForSpeed(int speedPercent) {
   return MAX_DUTY * dutyPercent / 100;
 }
 
+// As in the arm test sketch, both inputs are cleared before the new direction
+// is set, so the driver never sees both at once.
 static void setMotorSpeed(int motor, int speedPercent) {
   int duty = dutyForSpeed(speedPercent);
 
-  ledcWrite(forwardChannel(motor), speedPercent > 0 ? duty : 0);
-  ledcWrite(backwardChannel(motor), speedPercent < 0 ? duty : 0);
+  ledcWrite(forwardChannel(motor), 0);
+  ledcWrite(backwardChannel(motor), 0);
+
+  if (speedPercent > 0) {
+    ledcWrite(forwardChannel(motor), duty);
+  } else if (speedPercent < 0) {
+    ledcWrite(backwardChannel(motor), duty);
+  }
 }
 
+// As in the arm test sketch, the motor driver sleeps while the robot is
+// stopped, and wakes once the new speeds are set.
 static void setSideSpeeds(int left, int right) {
   leftSpeed = constrain(left, -100, 100);
   rightSpeed = constrain(right, -100, 100);
+
+  bool stopped = !motorsAreRunning();
+
+  if (stopped) {
+    digitalWrite(MOTOR_SLEEP_PIN, LOW);
+  }
 
   int direction = DRIVE_REVERSED ? -1 : 1;
 
@@ -62,6 +78,19 @@ static void setSideSpeeds(int left, int right) {
     int speed = drivesLeft ? leftSpeed : rightSpeed;
     setMotorSpeed(motor, speed * direction);
   }
+
+  if (!stopped) {
+    digitalWrite(MOTOR_SLEEP_PIN, HIGH);
+  }
+}
+
+// As in the arm test sketch, each pin is held low before PWM takes it over.
+static void setupMotorPin(int pin, int channel) {
+  pinMode(pin, OUTPUT);
+  digitalWrite(pin, LOW);
+  ledcSetup(channel, MOTOR_PWM_FREQUENCY, MOTOR_PWM_RESOLUTION);
+  ledcAttachPin(pin, channel);
+  ledcWrite(channel, 0);
 }
 
 void setupMotors() {
@@ -69,15 +98,12 @@ void setupMotors() {
   digitalWrite(MOTOR_SLEEP_PIN, LOW);
 
   for (int motor = 0; motor < MOTOR_COUNT; motor++) {
-    ledcSetup(forwardChannel(motor), MOTOR_PWM_FREQUENCY, MOTOR_PWM_RESOLUTION);
-    ledcSetup(backwardChannel(motor), MOTOR_PWM_FREQUENCY, MOTOR_PWM_RESOLUTION);
-    ledcAttachPin(motors[motor].forwardPin, forwardChannel(motor));
-    ledcAttachPin(motors[motor].backwardPin, backwardChannel(motor));
+    setupMotorPin(motors[motor].forwardPin, forwardChannel(motor));
+    setupMotorPin(motors[motor].backwardPin, backwardChannel(motor));
   }
 
+  // Stopped, so the driver stays asleep until the first drive command
   stopMotors();
-
-  digitalWrite(MOTOR_SLEEP_PIN, HIGH);
 }
 
 void driveForward() {

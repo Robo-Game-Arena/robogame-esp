@@ -28,5 +28,7 @@ void loop() {
   updateGamepadControl();
   updateDriveTimeout();
   updateSerialMonitor();
-  delay(20);
+
+  // Every 5 ms, as in the arm test sketch
+  delay(5);
 }
