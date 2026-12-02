@@ -93,6 +93,8 @@
 
 #define COMMAND_DRIVE_FORWARD  'F'
 #define COMMAND_DRIVE_BACKWARD 'B'
+#define COMMAND_STRAFE_LEFT    'Q'
+#define COMMAND_STRAFE_RIGHT   'E'
 #define COMMAND_TURN_LEFT      'L'
 #define COMMAND_TURN_RIGHT     'R'
 #define COMMAND_STOP           'S'

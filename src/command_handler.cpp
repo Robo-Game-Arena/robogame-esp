@@ -85,8 +85,8 @@ static void handleCommand(char command) {
   }
 }
 
-static void handleSpeedCommand(int8_t forwardPercent, int8_t turnPercent) {
-  driveWithSpeed(forwardPercent, turnPercent);
+static void handleSpeedCommand(int8_t forwardPercent, int8_t strafePercent, int8_t turnPercent) {
+  driveWithSpeed(forwardPercent, strafePercent, turnPercent);
   currentDriveCommand = COMMAND_SPEED;
   lastDriveCommandMs = millis();
 }
@@ -107,7 +107,8 @@ void handleCommands(const char *commands, size_t length) {
 
     handleSpeedCommand(
         (int8_t)commands[index + 1],
-        (int8_t)commands[index + 2]);
+        (int8_t)commands[index + 2],
+        (int8_t)commands[index + 3]);
     index += 2;
   }
 }
