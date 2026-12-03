@@ -22,7 +22,7 @@ A directly paired gamepad drives with the left stick and turns with the
 right stick, one direction at a time at full speed. Through ROS2 the same
 sticks drive proportionally and the left stick also steers.
 
-Commands are ASCII characters, plus a speed command carrying two binary
+Commands are ASCII characters, plus a speed command carrying three binary
 bytes, written to one BLE characteristic. See
 [PROTOCOL.md](PROTOCOL.md) for the full command set, the transport details
 and the failsafe timings.

@@ -87,20 +87,24 @@ static void handleCommand(char command) {
 
 static void handleSpeedCommand(int8_t forwardPercent, int8_t strafePercent, int8_t turnPercent) {
   driveWithSpeed(forwardPercent, strafePercent, turnPercent);
+  Serial.print("Strafe: ");
+  Serial.println(strafePercent);
+  Serial.print("Turn: ");
+  Serial.println(turnPercent);
   currentDriveCommand = COMMAND_SPEED;
   lastDriveCommandMs = millis();
 }
 
-// A speed command is V followed by two signed bytes, the forward speed and
-// the turn, so those bytes are consumed here rather than read as commands.
+// V carries three signed percentages in forward, strafe, turn order.
 void handleCommands(const char *commands, size_t length) {
+  constexpr size_t speedPayloadSize = 3;
   for (size_t index = 0; index < length; index++) {
     if (commands[index] != COMMAND_SPEED) {
       handleCommand(commands[index]);
       continue;
     }
 
-    if (index + 2 >= length) {
+    if (length - index - 1 < speedPayloadSize) {
       Serial.println("Speed command is missing its speed bytes");
       return;
     }
@@ -109,7 +113,7 @@ void handleCommands(const char *commands, size_t length) {
         (int8_t)commands[index + 1],
         (int8_t)commands[index + 2],
         (int8_t)commands[index + 3]);
-    index += 2;
+    index += speedPayloadSize;
   }
 }
 

@@ -13,7 +13,7 @@ ROS2 package.
 | Characteristic UUID | `beb5483e-36e1-4688-b7f5-ea07361b26a8` |
 | Properties | Read, write, write without response |
 | Write type used by ROS2 | Write without response |
-| Payload | One or more ASCII characters, no terminator |
+| Payload | ASCII commands with binary parameters for `V`, no terminator |
 
 The robot advertises the service UUID, and its name (`Robogame-1`,
 `Robogame-2`, and so on) in the scan response. The bridge scans for the
@@ -27,7 +27,7 @@ so `Fo` drives forward and opens the gripper in one write.
 
 | Character | Action | Effect on the robot |
 | --- | --- | --- |
-| `V` + 2 bytes | Drive at a speed | See below |
+| `V` + 3 bytes | Drive at a speed | See below |
 | `F` | Drive forward | Both sides forward at full speed until another drive command |
 | `B` | Drive backward | Both sides backward at full speed |
 | `L` | Turn left | Left side back, right side forward |
@@ -47,23 +47,24 @@ stalling and overheating while holding a token.
 
 ### Speed command
 
-`V` is followed by two signed bytes: the forward speed, then the turn, each a
-percentage from -100 to 100. A positive turn turns left (counterclockwise
-from above), and values outside the range are clamped. The robot mixes them
-into wheel speeds:
+`V` is followed by three signed bytes in order: forward, strafe, turn.
+Each is a percentage from -100 to 100. Positive strafe moves left and
+positive turn rotates counterclockwise from above. The firmware clamps each
+input and mixes the four wheel speeds as follows.
 
 ```
-left  = forward - turn
-right = forward + turn
+frontLeft  = forward - turn - strafe
+frontRight = forward + turn + strafe
+rearLeft   = forward - turn + strafe
+rearRight  = forward + turn - strafe
 ```
 
-If either side comes out above 100, both are scaled down by the same factor,
-so the robot keeps the same curve at the highest speed it can manage. For
-example `V 50 0` drives straight at half speed, `V 0 100` spins left in
-place, and `V 100 30` drives forward while curving left.
+If any wheel exceeds 100 percent in magnitude, all four are scaled by the
+same factor. For example, the hex bytes `56 00 32 00` strafe left at 50
+percent and `56 00 00 32` turn left in place at 50 percent.
 
 The speed bytes are binary, so `V` cannot be typed in the serial monitor.
-Commands after the two bytes in the same write still run, so a speed and an
+Commands after the three bytes in the same write still run, so a speed and an
 arm command can share one write.
 
 Every drive command, `V` and the letters alike, drives both motor
@@ -72,9 +73,9 @@ connectors, and is flipped when the firmware is built with `DRIVE_REVERSED`.
 ## When ROS2 sends each command
 
 Drive commands come from `/robot_<id>/cmd_vel`. By default the bridge sends
-a speed command: `linear.x` divided by `full_linear_speed` (0.5) is the
-forward speed and `angular.z` divided by `full_angular_speed` (1.5) is the
-turn, both as percentages.
+a speed command. For this firmware, the bridge must encode `linear.x` as
+forward, `linear.y` as strafe, and `angular.z` as turn, including a zero
+byte for each idle axis.
 
 Launched with `drive_mode:=letters`, the bridge instead converts a Twist
 into one character, checking linear motion first:
