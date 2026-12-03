@@ -16,10 +16,11 @@
 #define MOTOR_RIGHT_FORWARD_PIN  18
 #define MOTOR_RIGHT_BACKWARD_PIN 19
 
-// Second motor connector (J3), the rear wheels on a four motor robot. It
-// always follows the first, so a robot with a second pair of wheels drives
-// all four. Unconnected pins do no harm. Channel D (GPIO 32, 33) drives the
-// left wheel and channel C (GPIO 16, 17) the right.
+// Second motor connector (J3), the rear wheels on a four motor robot. A
+// normal robot drives each rear wheel like the front wheel on its side, so a
+// robot with a second pair of wheels drives all four. With MECANUM_WHEELS
+// every wheel gets its own speed. Unconnected pins do no harm. Channel D
+// (GPIO 32, 33) drives the left wheel and channel C (GPIO 16, 17) the right.
 #define MOTOR_SECOND_LEFT_FORWARD_PIN   33
 #define MOTOR_SECOND_LEFT_BACKWARD_PIN  32
 #define MOTOR_SECOND_RIGHT_FORWARD_PIN  16
@@ -37,6 +38,21 @@
 // -D SWAP_LEFT_RIGHT=true in its platformio.ini build_flags.
 #ifndef SWAP_LEFT_RIGHT
 #define SWAP_LEFT_RIGHT false
+#endif
+
+// Set to true on a robot with mecanum wheels, so it can slide sideways. The
+// robot tells the NUC how it drives when the NUC connects, and the NUC only
+// sends sideways speeds to robots that say mecanum. A single robot is changed
+// with -D MECANUM_WHEELS=true in its platformio.ini build_flags.
+#ifndef MECANUM_WHEELS
+#define MECANUM_WHEELS false
+#endif
+
+// Set to true if a mecanum robot slides right when Q should slide it left.
+// That happens when all four wheels are on in the mirrored pattern, or when
+// the front and rear motor connectors are swapped.
+#ifndef STRAFE_REVERSED
+#define STRAFE_REVERSED false
 #endif
 
 #define MOTOR_PWM_FREQUENCY  20000
@@ -96,7 +112,10 @@
 #define COMMAND_TURN_LEFT      'L'
 #define COMMAND_TURN_RIGHT     'R'
 #define COMMAND_STOP           'S'
+#define COMMAND_STRAFE_LEFT    'Q'
+#define COMMAND_STRAFE_RIGHT   'E'
 #define COMMAND_SPEED          'V'
+#define COMMAND_MECANUM_SPEED  'M'
 #define COMMAND_SHOULDER_UP    '+'
 #define COMMAND_SHOULDER_DOWN  '-'
 #define COMMAND_ELBOW_UP       'X'

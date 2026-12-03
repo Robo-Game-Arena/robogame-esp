@@ -82,6 +82,30 @@ Lift the robot so the wheels spin freely, open the serial monitor, then:
 A single wheel spinning the wrong way is a wiring difference on that motor.
 Swap its two pins in `src/config.h`, or swap the motor's two wires.
 
+## Mecanum wheels
+
+A robot with four mecanum wheels can slide sideways. Turn it on for one robot
+by adding `-D MECANUM_WHEELS=true` to that robot's `build_flags`:
+
+```
+[env:robot_3]
+build_flags = -D ROBOT_ID=3 -D SWAP_LEFT_RIGHT=false -D DRIVE_REVERSED=false -D MECANUM_WHEELS=true
+```
+
+Every wheel then gets its own speed. Once `F` and `L` pass the checks above,
+lift the robot and type `Q`:
+
+1. The front left and rear right wheels should roll backwards and the other
+   two forwards. On the ground, the robot slides left.
+2. If it slides right instead, add `-D STRAFE_REVERSED=true`.
+3. If it turns or shudders instead of sliding, the wheels are on in a mixed
+   pattern. Mecanum wheels come in left and right handed pairs, and the two
+   wheels of a pair go on diagonally opposite corners.
+
+The robot tells the NUC that it has mecanum wheels. A bridge that supports
+them then sends sideways speeds, and the left stick slides the robot. With an
+older bridge the robot drives and turns like any other.
+
 ## Wiring
 
 | Signal | Header | GPIO |

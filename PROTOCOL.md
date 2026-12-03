@@ -21,29 +21,38 @@ service UUID rather than a fixed name, so any robot on the arena is found
 without configuration.
 
 Each write may carry several characters. The firmware applies them in order,
-so `Fo` drives forward and opens the gripper in one write.
+so `F+` drives forward and raises the shoulder in one write.
+
+Reading the characteristic returns how the robot drives, as ASCII text:
+`drive=tank` or `drive=mecanum`. Firmware from before mecanum support returns
+nothing, which means tank. The bridge uses this to decide which speed command
+a robot gets.
 
 ## Commands
 
 | Character | Action | Effect on the robot |
 | --- | --- | --- |
 | `V` + 2 bytes | Drive at a speed | See below |
+| `M` + 3 bytes | Drive at a speed, sliding sideways | See below. Only sent to mecanum robots |
 | `F` | Drive forward | Both sides forward at full speed until another drive command |
 | `B` | Drive backward | Both sides backward at full speed |
 | `L` | Turn left | Left side back, right side forward |
 | `R` | Turn right | Left side forward, right side back |
+| `Q` | Slide left | Mecanum robots slide left at full speed; others stop |
+| `E` | Slide right | Mecanum robots slide right at full speed; others stop |
 | `S` | Stop | All motors off |
-| `+` | Shoulder up | Shoulder servo moves 5 degrees, clamped to 0 - 180 |
-| `-` | Shoulder down | Shoulder servo moves 5 degrees down |
-| `X` | Elbow up | Elbow servo moves 5 degrees |
-| `H` | Elbow down | Elbow servo moves 5 degrees down |
-| `o` | Gripper open | Gripper to 105 degrees, then power cut after 400 ms |
-| `c` | Gripper close | Gripper to 40 degrees, then power cut after 400 ms |
+| `+` | Shoulder up | Pin 21 servo moves up, `ARM_ANGLE_STEP` degrees per command |
+| `-` | Shoulder down | Pin 21 servo moves down |
+| `X` | Elbow up | Pin 22 servo moves up |
+| `H` | Elbow down | Pin 22 servo moves down |
+| `o` | Gripper open | Accepted; the two servo arm has no gripper |
+| `c` | Gripper close | Accepted; the two servo arm has no gripper |
 
 Unknown characters are logged over serial and ignored.
 
-Gripper power is cut once the claw has travelled, which keeps the servo from
-stalling and overheating while holding a token.
+The arm servos move one degree every 20 ms toward a target, which each
+command moves `ARM_ANGLE_STEP` (8) degrees ahead, within the limits set in
+`src/config.h`.
 
 ### Speed command
 
@@ -66,8 +75,31 @@ The speed bytes are binary, so `V` cannot be typed in the serial monitor.
 Commands after the two bytes in the same write still run, so a speed and an
 arm command can share one write.
 
-Every drive command, `V` and the letters alike, drives both motor
-connectors, and is flipped when the firmware is built with `DRIVE_REVERSED`.
+### Mecanum speed command
+
+`M` is followed by three signed bytes: the forward speed, the strafe, then
+the turn, each a percentage from -100 to 100. A positive strafe slides left
+and a positive turn turns left. A robot built with `MECANUM_WHEELS` gives
+every wheel its own speed:
+
+```
+front left  = forward - strafe - turn
+front right = forward + strafe + turn
+rear left   = forward + strafe - turn
+rear right  = forward - strafe + turn
+```
+
+If any wheel comes out above 100, all four are scaled down by the same
+factor. With a strafe of 0 this is the same as `V`. A robot without
+`MECANUM_WHEELS` ignores the strafe, so `M` drives it exactly like `V`.
+
+Never send `M` to a robot that does not report `drive=mecanum`. Firmware
+from before mecanum support reads the three speed bytes as commands, and a
+strafe of 70 is the byte for `F`.
+
+Every drive command is flipped when the firmware is built with
+`DRIVE_REVERSED`, and the strafe alone when it is built with
+`STRAFE_REVERSED`.
 
 ## When ROS2 sends each command
 
@@ -89,6 +121,12 @@ into one character, checking linear motion first:
 
 Both thresholds default to 0.1. Diagonal motion is not mixed, linear motion
 wins over turning.
+
+A bridge that supports mecanum robots reads the characteristic when it
+connects. A robot that answers `drive=mecanum` gets `M` instead of `V`, with
+`linear.y` divided by `full_linear_speed` as the strafe. An older bridge never
+reads it and sends `V`, so a mecanum robot still drives and turns, but cannot
+slide.
 
 Arm commands come from `/robot_<id>/arm_command` as a `std_msgs/String`
 holding one character. Anything outside the arm command set is rejected by

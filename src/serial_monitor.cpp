@@ -27,6 +27,11 @@ static void printHelp() {
   Serial.println();
   Serial.println("Serial debug console");
   Serial.println("  F B L R S   drive forward, back, left, right, stop");
+
+  if (MECANUM_WHEELS) {
+    Serial.println("  Q E         slide left, slide right");
+  }
+
   Serial.println("  + -         shoulder up, shoulder down");
   Serial.println("  X H         elbow up, elbow down");
   Serial.println("  o c         gripper open, gripper close");
@@ -39,6 +44,28 @@ static void printHelp() {
   Serial.println();
 }
 
+// A mecanum robot shows every wheel: front left, front right, rear left and
+// rear right. Other robots show one speed per side.
+static void printWheelSpeeds() {
+  if (!MECANUM_WHEELS) {
+    Serial.print(" left=");
+    Serial.print(getLeftSpeed());
+    Serial.print("% right=");
+    Serial.print(getRightSpeed());
+    Serial.print("%");
+    return;
+  }
+
+  Serial.print(" wheels=");
+
+  for (int wheel = 0; wheel < WHEEL_COUNT; wheel++) {
+    Serial.print(wheel == 0 ? "" : ",");
+    Serial.print(getWheelSpeed(wheel));
+  }
+
+  Serial.print("%");
+}
+
 static void printStatus() {
   Serial.print("[");
   Serial.print(millis() / 1000.0, 1);
@@ -48,11 +75,7 @@ static void printStatus() {
   Serial.print(controlSourceName());
   Serial.print(" drive=");
   Serial.print(getCurrentDriveCommand());
-  Serial.print(" left=");
-  Serial.print(getLeftSpeed());
-  Serial.print("% right=");
-  Serial.print(getRightSpeed());
-  Serial.print("%");
+  printWheelSpeeds();
   Serial.print(" gamepad=");
   Serial.print(gamepadIsConnected() ? "yes" : "no");
   Serial.print(" shoulder=");

@@ -7,20 +7,22 @@ struct Motor {
   int forwardPin;
   int backwardPin;
   bool onLeft;
+  bool atFront;
 };
 
 static const Motor motors[] = {
-    {MOTOR_LEFT_FORWARD_PIN, MOTOR_LEFT_BACKWARD_PIN, true},
-    {MOTOR_RIGHT_FORWARD_PIN, MOTOR_RIGHT_BACKWARD_PIN, false},
-    {MOTOR_SECOND_LEFT_FORWARD_PIN, MOTOR_SECOND_LEFT_BACKWARD_PIN, true},
-    {MOTOR_SECOND_RIGHT_FORWARD_PIN, MOTOR_SECOND_RIGHT_BACKWARD_PIN, false},
+    {MOTOR_LEFT_FORWARD_PIN, MOTOR_LEFT_BACKWARD_PIN, true, true},
+    {MOTOR_RIGHT_FORWARD_PIN, MOTOR_RIGHT_BACKWARD_PIN, false, true},
+    {MOTOR_SECOND_LEFT_FORWARD_PIN, MOTOR_SECOND_LEFT_BACKWARD_PIN, true, false},
+    {MOTOR_SECOND_RIGHT_FORWARD_PIN, MOTOR_SECOND_RIGHT_BACKWARD_PIN, false, false},
 };
 
 static const int MOTOR_COUNT = sizeof(motors) / sizeof(motors[0]);
 static const int MAX_DUTY = (1 << MOTOR_PWM_RESOLUTION) - 1;
 
-static int leftSpeed = 0;
-static int rightSpeed = 0;
+// The speed asked of each wheel in percent, before DRIVE_REVERSED and
+// SWAP_LEFT_RIGHT are applied
+static int wheelSpeeds[WHEEL_COUNT] = {0, 0, 0, 0};
 
 // Each motor pin has its own PWM channel: motor N uses channels 2N and 2N+1.
 static int forwardChannel(int motor) {
@@ -59,12 +61,20 @@ static void setMotorSpeed(int motor, int speedPercent) {
   }
 }
 
+// The wheel a motor turns, once SWAP_LEFT_RIGHT is applied
+static Wheel wheelOf(const Motor &motor) {
+  bool left = motor.onLeft != SWAP_LEFT_RIGHT;
+
+  if (motor.atFront) {
+    return left ? WHEEL_FRONT_LEFT : WHEEL_FRONT_RIGHT;
+  }
+
+  return left ? WHEEL_REAR_LEFT : WHEEL_REAR_RIGHT;
+}
+
 // As in the arm test sketch, the motor driver sleeps while the robot is
 // stopped, and wakes once the new speeds are set.
-static void setSideSpeeds(int left, int right) {
-  leftSpeed = constrain(left, -100, 100);
-  rightSpeed = constrain(right, -100, 100);
-
+static void applyWheelSpeeds() {
   bool stopped = !motorsAreRunning();
 
   if (stopped) {
@@ -74,8 +84,7 @@ static void setSideSpeeds(int left, int right) {
   int direction = DRIVE_REVERSED ? -1 : 1;
 
   for (int motor = 0; motor < MOTOR_COUNT; motor++) {
-    bool drivesLeft = motors[motor].onLeft != SWAP_LEFT_RIGHT;
-    int speed = drivesLeft ? leftSpeed : rightSpeed;
+    int speed = wheelSpeeds[wheelOf(motors[motor])];
     setMotorSpeed(motor, speed * direction);
   }
 
@@ -107,53 +116,93 @@ void setupMotors() {
 }
 
 void driveForward() {
-  setSideSpeeds(100, 100);
+  driveWithStrafe(100, 0, 0);
 }
 
 void driveBackward() {
-  setSideSpeeds(-100, -100);
+  driveWithStrafe(-100, 0, 0);
 }
 
 void turnLeft() {
-  setSideSpeeds(-100, 100);
+  driveWithStrafe(0, 0, 100);
 }
 
 void turnRight() {
-  setSideSpeeds(100, -100);
+  driveWithStrafe(0, 0, -100);
+}
+
+void strafeLeft() {
+  driveWithStrafe(0, 100, 0);
+}
+
+void strafeRight() {
+  driveWithStrafe(0, -100, 0);
 }
 
 void stopMotors() {
-  setSideSpeeds(0, 0);
+  driveWithStrafe(0, 0, 0);
 }
 
-// Mixes a forward speed and a turn into left and right wheel speeds. Both
-// are percentages from -100 to 100, and a positive turn turns left. When the
-// mix asks a wheel for more than full speed, both wheels are scaled down
-// together so the robot keeps the same curve.
 void driveWithSpeed(int forwardPercent, int turnPercent) {
+  driveWithStrafe(forwardPercent, 0, turnPercent);
+}
+
+// Mixes a forward speed, a strafe and a turn into a speed for each wheel. All
+// three are percentages from -100 to 100, and a positive strafe or turn goes
+// left. The strafe is ignored unless the robot has MECANUM_WHEELS, which
+// leaves the front and rear wheels on each side at the same speed. When the
+// mix asks a wheel for more than full speed, every wheel is scaled down by the
+// same factor so the robot keeps the same path.
+void driveWithStrafe(int forwardPercent, int strafePercent, int turnPercent) {
   int forward = constrain(forwardPercent, -100, 100);
+  int strafe = MECANUM_WHEELS ? constrain(strafePercent, -100, 100) : 0;
   int turn = constrain(turnPercent, -100, 100);
 
-  int left = forward - turn;
-  int right = forward + turn;
-  int largest = max(abs(left), abs(right));
-
-  if (largest > 100) {
-    left = left * 100 / largest;
-    right = right * 100 / largest;
+  if (STRAFE_REVERSED) {
+    strafe = -strafe;
   }
 
-  setSideSpeeds(left, right);
+  int speeds[WHEEL_COUNT];
+  speeds[WHEEL_FRONT_LEFT] = forward - strafe - turn;
+  speeds[WHEEL_FRONT_RIGHT] = forward + strafe + turn;
+  speeds[WHEEL_REAR_LEFT] = forward + strafe - turn;
+  speeds[WHEEL_REAR_RIGHT] = forward - strafe + turn;
+
+  int largest = 100;
+
+  for (int wheel = 0; wheel < WHEEL_COUNT; wheel++) {
+    largest = max(largest, abs(speeds[wheel]));
+  }
+
+  for (int wheel = 0; wheel < WHEEL_COUNT; wheel++) {
+    wheelSpeeds[wheel] = speeds[wheel] * 100 / largest;
+  }
+
+  applyWheelSpeeds();
 }
 
 bool motorsAreRunning() {
-  return leftSpeed != 0 || rightSpeed != 0;
+  for (int wheel = 0; wheel < WHEEL_COUNT; wheel++) {
+    if (wheelSpeeds[wheel] != 0) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 int getLeftSpeed() {
-  return leftSpeed;
+  return wheelSpeeds[WHEEL_FRONT_LEFT];
 }
 
 int getRightSpeed() {
-  return rightSpeed;
+  return wheelSpeeds[WHEEL_FRONT_RIGHT];
+}
+
+int getWheelSpeed(int wheel) {
+  if (wheel < 0 || wheel >= WHEEL_COUNT) {
+    return 0;
+  }
+
+  return wheelSpeeds[wheel];
 }

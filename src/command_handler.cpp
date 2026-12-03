@@ -60,6 +60,16 @@ static void handleCommand(char command) {
       currentDriveCommand = command;
       lastDriveCommandMs = millis();
       break;
+    case COMMAND_STRAFE_LEFT:
+      strafeLeft();
+      currentDriveCommand = command;
+      lastDriveCommandMs = millis();
+      break;
+    case COMMAND_STRAFE_RIGHT:
+      strafeRight();
+      currentDriveCommand = command;
+      lastDriveCommandMs = millis();
+      break;
     case COMMAND_SHOULDER_UP:
       moveShoulder(ARM_ANGLE_STEP);
       break;
@@ -85,30 +95,56 @@ static void handleCommand(char command) {
   }
 }
 
-static void handleSpeedCommand(int8_t forwardPercent, int8_t turnPercent) {
-  driveWithSpeed(forwardPercent, turnPercent);
-  currentDriveCommand = COMMAND_SPEED;
+static void handleSpeedCommand(
+    char command,
+    int8_t forwardPercent,
+    int8_t strafePercent,
+    int8_t turnPercent) {
+  driveWithStrafe(forwardPercent, strafePercent, turnPercent);
+  currentDriveCommand = command;
   lastDriveCommandMs = millis();
 }
 
-// A speed command is V followed by two signed bytes, the forward speed and
-// the turn, so those bytes are consumed here rather than read as commands.
+// The signed bytes that follow a speed command: the forward speed and the
+// turn after V, the forward speed, strafe and turn after M
+static size_t speedByteCount(char command) {
+  if (command == COMMAND_SPEED) {
+    return 2;
+  }
+
+  if (command == COMMAND_MECANUM_SPEED) {
+    return 3;
+  }
+
+  return 0;
+}
+
+// The bytes after a speed command are consumed here rather than read as
+// commands.
 void handleCommands(const char *commands, size_t length) {
   for (size_t index = 0; index < length; index++) {
-    if (commands[index] != COMMAND_SPEED) {
-      handleCommand(commands[index]);
+    char command = commands[index];
+    size_t byteCount = speedByteCount(command);
+
+    if (byteCount == 0) {
+      handleCommand(command);
       continue;
     }
 
-    if (index + 2 >= length) {
+    if (index + byteCount >= length) {
       Serial.println("Speed command is missing its speed bytes");
       return;
     }
 
-    handleSpeedCommand(
-        (int8_t)commands[index + 1],
-        (int8_t)commands[index + 2]);
-    index += 2;
+    const int8_t *speeds = (const int8_t *)&commands[index + 1];
+
+    if (command == COMMAND_SPEED) {
+      handleSpeedCommand(command, speeds[0], 0, speeds[1]);
+    } else {
+      handleSpeedCommand(command, speeds[0], speeds[1], speeds[2]);
+    }
+
+    index += byteCount;
   }
 }
 

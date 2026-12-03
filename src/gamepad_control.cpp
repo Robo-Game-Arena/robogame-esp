@@ -35,13 +35,25 @@ static void onControllerDisconnected(ControllerPtr controller) {
   Serial.println("Gamepad disconnected, motors stopped");
 }
 
-static char driveCommandFromSticks(int forwardAxis, int turnAxis) {
+static char driveCommandFromSticks(
+    int forwardAxis,
+    int strafeAxis,
+    int turnAxis) {
   if (forwardAxis < -GAMEPAD_DEADZONE) {
     return COMMAND_DRIVE_FORWARD;
   }
 
   if (forwardAxis > GAMEPAD_DEADZONE) {
     return COMMAND_DRIVE_BACKWARD;
+  }
+
+  // On a mecanum robot the left stick also slides it sideways
+  if (MECANUM_WHEELS && strafeAxis < -GAMEPAD_DEADZONE) {
+    return COMMAND_STRAFE_LEFT;
+  }
+
+  if (MECANUM_WHEELS && strafeAxis > GAMEPAD_DEADZONE) {
+    return COMMAND_STRAFE_RIGHT;
   }
 
   if (turnAxis < -GAMEPAD_DEADZONE) {
@@ -62,6 +74,7 @@ static void sendCommand(char command) {
 static void updateDriving(ControllerPtr controller) {
   char command = driveCommandFromSticks(
       controller->axisY(),
+      controller->axisX(),
       controller->axisRX());
 
   if (command == lastDriveCommand) {

@@ -48,6 +48,11 @@ static void buildScanResponseData() {
   scanResponseLength = nameLength + 2;
 }
 
+// Reading the command characteristic tells the NUC how this robot drives, so
+// it only sends sideways speeds (M) to a robot that can use them. Firmware
+// from before mecanum support answers with nothing, which means tank.
+static const char *driveType = MECANUM_WHEELS ? "drive=mecanum" : "drive=tank";
+
 static uint16_t attReadCallback(
     hci_con_handle_t connectionHandle,
     uint16_t attHandle,
@@ -55,12 +60,17 @@ static uint16_t attReadCallback(
     uint8_t *buffer,
     uint16_t bufferSize) {
   UNUSED(connectionHandle);
-  UNUSED(attHandle);
-  UNUSED(offset);
-  UNUSED(buffer);
-  UNUSED(bufferSize);
 
-  return 0;
+  if (attHandle != ROBOT_COMMAND_VALUE_HANDLE) {
+    return 0;
+  }
+
+  return att_read_callback_handle_blob(
+      (const uint8_t *)driveType,
+      (uint16_t)strlen(driveType),
+      offset,
+      buffer,
+      bufferSize);
 }
 
 static int attWriteCallback(
