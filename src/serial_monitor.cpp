@@ -48,10 +48,14 @@ static void printStatus() {
   Serial.print(controlSourceName());
   Serial.print(" drive=");
   Serial.print(getCurrentDriveCommand());
-  Serial.print(" left=");
+  Serial.print("% frontLeft=");
   Serial.print(getFrontLeftSpeed());
-  Serial.print("% right=");
+  Serial.print("% frontRight=");
   Serial.print(getFrontRightSpeed());
+  Serial.print("% rearLeft=");
+  Serial.print(getRearLeftSpeed());
+  Serial.print("% rearRight=");
+  Serial.print(getRearRightSpeed());
   Serial.print("%");
   Serial.print(" gamepad=");
   Serial.print(gamepadIsConnected() ? "yes" : "no");
